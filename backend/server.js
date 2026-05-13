@@ -6,7 +6,7 @@ const fs = require("fs");
 const { exec } = require("child_process");
 
 const app = express();
-const PORT = 5000;
+const PORT = 5001;
 
 app.use(cors());
 app.use(express.json());
@@ -52,6 +52,11 @@ app.post("/upload", upload.single("csvFile"), (req, res) => {
 
   const uploadedFilename = req.file.filename;
   const inputPath = path.join(UPLOADS_DIR, uploadedFilename);
+  const {
+  missingValues,
+  duplicates,
+  outliers,
+} = req.body;
 
   // Define outputs
   const baseName = path.parse(uploadedFilename).name;
@@ -62,8 +67,7 @@ app.post("/upload", upload.single("csvFile"), (req, res) => {
   const cleanedPath = path.join(CLEANED_DIR, cleanedFilename);
 
   // Command: python process.py <input> <output_json> <output_csv>
-  const pyCommand = `python process.py "${inputPath}" "${resultsPath}" "${cleanedPath}"`;
-
+const pyCommand = `python3 process.py "${inputPath}" "${resultsPath}" "${cleanedPath}" "${missingValues}" "${duplicates}" "${outliers}"`;
   exec(pyCommand, { cwd: __dirname }, (error, stdout, stderr) => {
     if (error) {
       console.error("Python script error:", stderr || error.message);

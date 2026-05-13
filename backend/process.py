@@ -11,7 +11,14 @@ import io
 # Force UTF-8 encoding for stdout
 sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
 
-def clean_data(input_csv, output_json, output_csv):
+def clean_data(
+    input_csv,
+    output_json,
+    output_csv,
+    missing_values=True,
+    duplicates=True,
+    outliers=True
+):
     try:
         # 1. Read CSV Safely
         df = pd.read_csv(input_csv)
@@ -41,10 +48,16 @@ def clean_data(input_csv, output_json, output_csv):
     if empty_removed > 0:
         cleaning_steps.append(f"Removed {empty_removed} completely empty rows.")
 
-    df.drop_duplicates(inplace=True)
-    duplicate_rows_removed = rows_after_empty - len(df)
-    if duplicate_rows_removed > 0:
-        cleaning_steps.append(f"Removed {duplicate_rows_removed} duplicate rows.")
+    duplicate_rows_removed = 0
+
+    if duplicates:
+        df.drop_duplicates(inplace=True)
+        duplicate_rows_removed = rows_after_empty - len(df)
+
+        if duplicate_rows_removed > 0:
+            cleaning_steps.append(
+                f"Removed {duplicate_rows_removed} duplicate rows."
+            )
 
     # ---------------------------------------------------------
     # 8. Drop columns with > 70% missing values
@@ -91,37 +104,41 @@ def clean_data(input_csv, output_json, output_csv):
     # ---------------------------------------------------------
     missing_filled_total = 0
     numeric_cols = df.select_dtypes(include=[np.number]).columns
-    for col in df.columns:
-        miss_count = int(df[col].isna().sum())
-        if miss_count > 0:
-            missing_filled_total += miss_count
-            if col in numeric_cols:
-                fill_val = df[col].mean()
-                if pd.isna(fill_val): fill_val = 0
-                df[col] = df[col].fillna(fill_val)
-                cleaning_steps.append(f"Filled missing numeric values in '{col}' with mean.")
-            else:
-                mode_res = df[col].mode()
-                fill_val = mode_res[0] if not mode_res.empty else "unknown"
-                df[col] = df[col].fillna(fill_val)
-                cleaning_steps.append(f"Filled missing categorical values in '{col}' with mode.")
+
+    if missing_values:
+        for col in df.columns:
+            miss_count = int(df[col].isna().sum())
+            if miss_count > 0:
+                missing_filled_total += miss_count
+                if col in numeric_cols:
+                    fill_val = df[col].mean()
+                    if pd.isna(fill_val): fill_val = 0
+                    df[col] = df[col].fillna(fill_val)
+                    cleaning_steps.append(f"Filled missing numeric values in '{col}' with mean.")
+                else:
+                    mode_res = df[col].mode()
+                    fill_val = mode_res[0] if not mode_res.empty else "unknown"
+                    df[col] = df[col].fillna(fill_val)
+                    cleaning_steps.append(f"Filled missing categorical values in '{col}' with mode.")
 
     # ---------------------------------------------------------
     # 6. IQR Outlier Detection
     # ---------------------------------------------------------
     outliers_info = {}
-    for col in numeric_cols:
-        Q1 = df[col].quantile(0.25)
-        Q3 = df[col].quantile(0.75)
-        IQR = Q3 - Q1
-        lower_bound = Q1 - 1.5 * IQR
-        upper_bound = Q3 + 1.5 * IQR
-        
-        outliers = df[(df[col] < lower_bound) | (df[col] > upper_bound)]
-        outlier_count = int(len(outliers))
-        if outlier_count > 0:
-            outliers_info[col] = outlier_count
-            cleaning_steps.append(f"Flagged {outlier_count} outliers in '{col}'.")
+
+    if outliers:
+        for col in numeric_cols:
+            Q1 = df[col].quantile(0.25)
+            Q3 = df[col].quantile(0.75)
+            IQR = Q3 - Q1
+            lower_bound = Q1 - 1.5 * IQR
+            upper_bound = Q3 + 1.5 * IQR
+            
+            outliers = df[(df[col] < lower_bound) | (df[col] > upper_bound)]
+            outlier_count = int(len(outliers))
+            if outlier_count > 0:
+                outliers_info[col] = outlier_count
+                cleaning_steps.append(f"Flagged {outlier_count} outliers in '{col}'.")
 
     # ---------------------------------------------------------
     # Prepare JSON Output
@@ -153,7 +170,6 @@ def clean_data(input_csv, output_json, output_csv):
     for col in cat_cols:
         top_cats = df[col].value_counts().head(5).to_dict()
         categorical_top_values[col] = {str(k): int(v) for k, v in top_cats.items()}
-
     # Sample Data Formatting (convert dates to strings, etc.)
     sample_df = df.head(10).copy()
     for col in sample_df.select_dtypes(include=['datetime']).columns:
@@ -161,31 +177,35 @@ def clean_data(input_csv, output_json, output_csv):
     sample_data = sample_df.to_dict(orient="records")
 
     json_result = {
-        "summary": {
-            "original_rows": int(original_rows),
-            "original_columns": int(original_cols),
-            "cleaned_rows": int(cleaned_rows),
-            "cleaned_columns": int(len(df.columns)),
-            "removed_rows": int(original_rows - cleaned_rows),
-            "duplicate_rows_removed": int(duplicate_rows_removed),
-            "missing_values_filled": int(missing_filled_total),
-            "dropped_columns": dropped_cols
-        },
-        "cleaning_steps": cleaning_steps,
-        "column_types": column_types,
-        "missing_values": {
-            "before": {str(k): int(v) for k, v in missing_before.items()},
-            "after": {str(k): int(v) for k, v in missing_after.items()}
-        },
+     "summary": {
+        "original_rows": int(original_rows),
+        "original_columns": int(original_cols),
+        "cleaned_rows": int(cleaned_rows),
+        "cleaned_columns": int(len(df.columns)),
+        "removed_rows": int(original_rows - cleaned_rows),
+        "duplicate_rows_removed": int(duplicate_rows_removed),
+        "missing_values_filled": int(missing_filled_total),
+        "dropped_columns": dropped_cols
+     },
+     "cleaning_steps": cleaning_steps,
+     "column_types": column_types,
+     "missing_values": {
+        "before": {str(k): int(v) for k, v in missing_before.items()},
+        "after": {str(k): int(v) for k, v in missing_after.items()}
+    },
         "outliers": outliers_info,
         "correlation": correlation,
         "statistics": statistics,
         "categorical_top_values": categorical_top_values,
-        "sample_data": [{str(k): (str(v) if pd.isna(v) else v) for k, v in row.items()} for row in sample_data]
+        "sample_data": [
+            {str(k): (str(v) if pd.isna(v) else v) for k, v in row.items()} 
+            for row in sample_data
+        ]
     }
 
     # Save outputs
     # Make dirs if not exist
+    #  
     os.makedirs(os.path.dirname(output_csv), exist_ok=True)
     os.makedirs(os.path.dirname(output_json), exist_ok=True)
     
@@ -196,20 +216,30 @@ def clean_data(input_csv, output_json, output_csv):
     with open(output_json, "w", encoding="utf-8") as f:
         json.dump(json_result, f, indent=2)
 
-    print("Pipeline execution complete.")
+        print("Pipeline execution complete.")
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 4:
+    if len(sys.argv) != 7:
         print("Usage: python process.py <input_csv> <output_json> <output_csv>")
         sys.exit(1)
 
     input_csv = sys.argv[1]
     output_json = sys.argv[2]
     output_csv = sys.argv[3]
+
+    missing_values = sys.argv[4] == "true"
+    duplicates = sys.argv[5] == "true"
+    outliers = sys.argv[6] == "true"
     
     if not os.path.exists(input_csv):
-        print(f"Error: input file {input_csv} does not exist.")
-        sys.exit(1)
-
-    clean_data(input_csv, output_json, output_csv)
+            print(f"Error: input file {input_csv} does not exist.")
+            sys.exit(1)
+    clean_data(
+            input_csv,
+            output_json,
+            output_csv,
+            missing_values,
+            duplicates,
+            outliers
+    )

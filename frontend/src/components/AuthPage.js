@@ -194,7 +194,19 @@ function AuthPage({ onLogin }) {
               )}
             </button>
 
-            {/* Divider hint */}
+            {/* Guest Access */}
+<button
+  type="button"
+  className="auth-guest-btn"
+  onClick={() => onLogin("Guest User")}
+>
+  ✨ Continue as Guest
+</button>
+
+<p className="auth-guest-note">
+  Guest sessions are temporary and data will not be stored.
+</p>
+{/* Divider hint */}
             <p className="auth-hint">
               {mode === "login"
                 ? <>Don't have an account? <button type="button" className="auth-link" onClick={() => setMode("signup")}>Sign up free</button></>

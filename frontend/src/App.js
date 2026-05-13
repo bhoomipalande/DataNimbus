@@ -1,3 +1,4 @@
+import { uploadFile } from "./services/api";
 import React, { useState } from "react";
 import axios from "axios";
 import AuthPage from "./components/AuthPage";
@@ -11,7 +12,7 @@ import AISuggestions from "./components/AISuggestions";
 import CloudInfo from "./components/CloudInfo";
 import "./App.css";
 
-const API_URL = "http://localhost:5000";
+const API_URL = "http://localhost:5001";
 
 function App() {
   const [user, setUser] = useState(null);
@@ -105,8 +106,9 @@ function App() {
             <span className="hero__title-accent"> & Analytics</span>
           </h1>
           <p className="hero__subtitle">
-            Welcome back, <strong>{user}</strong>! Upload your messy dataset and let the cloud
-            automatically impute, clean, and generate insights.
+            Welcome back, <strong>{user}</strong>! Upload raw datasets and let DataNimbus intelligently clean, structure, and generate actionable insights in seconds.
+
+
           </p>
         </div>
       </header>
@@ -166,7 +168,7 @@ function App() {
         {results && <AISuggestions results={results} />}
 
         {/* ── About Cloud Section ── */}
-        <CloudInfo />
+{results && <CloudInfo />}
       </main>
 
       {/* ── Footer ── */}
