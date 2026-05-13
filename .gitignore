@@ -7,7 +7,7 @@ __pycache__/
 build/
 dist/
 uploads/
-results/
+results/git push -u origin main
 cleaned/
-.DS_Storegit status
-.ipynb_checkpoints/
+.DS_Storegivt status
+.ipynb_checkpoints/.DS_Store
